@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <title>Shared reminder · Mailbox Alarm</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 32px 18px; background: #f7f7f2; color: #203c35; font: 16px/1.6 system-ui, sans-serif; }
+    main { max-width: 540px; margin: 0 auto; }
+    .brand { font-size: 12px; letter-spacing: 2px; font-weight: 700; color: #234e45; }
+    h1 { font: 36px/1.15 Georgia, serif; overflow-wrap: anywhere; }
+    .card { padding: 22px; margin: 24px 0; background: white; border: 1px solid #d5ddd3; border-radius: 20px; }
+    dl { margin: 0; } dt { font-size: 12px; color: #738079; margin-top: 12px; } dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+    .button { display: block; padding: 14px 18px; margin: 12px 0; border-radius: 14px; text-align: center; font: inherit; font-weight: 600; text-decoration: none; border: 1px solid #234e45; color: #234e45; background: transparent; width: 100%; cursor: pointer; }
+    .primary { color: white; background: #234e45; }
+    .small { font-size: 13px; color: #738079; } textarea { width: 100%; min-height: 84px; padding: 10px; border: 1px solid #d5ddd3; border-radius: 10px; font: 12px/1.4 monospace; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body><main>
+  <div class="brand">MAILBOX ALARM</div>
+  <h1 id="title">A place to remember.</h1>
+  <p id="intro">Install the Android app to create pins, tasks and events anywhere on the map.</p>
+  <section id="reminder" hidden>
+    <div class="card"><dl id="details"></dl></div>
+    <a id="open" class="button primary">Open reminder in the app</a>
+    <p class="small">Review the pin and conditions in the app, then tap Save reminder. This creates your own copy. Later edits from the sender need a new link. Times use your phone's local time.</p>
+    <button id="copy" class="button" type="button">Copy sharing link</button>
+    <textarea id="link" readonly aria-label="Sharing link"></textarea>
+    <p id="copy-status" class="small" aria-live="polite">If opening doesn't work, paste this link into Import shared reminder in the app.</p>
+  </section>
+  <a class="button" href="https://github.com/NamielusXR/mailbox-alarm-downloads/releases/latest">Install or update the Android app</a>
+  <p class="small">Sharing requires version 1.2.0 or newer. After installing, return to this link. Your pin is carried in the link; this page does not upload it or collect your GPS location.</p>
+</main><script>
+(() => {
+  const fragment = location.hash.slice(1);
+  if (!fragment) return;
+  try {
+    if (fragment.length > 12009 || !/^reminder=[A-Za-z0-9_-]+$/.test(fragment)) throw Error();
+    const payload = fragment.slice(9);
+    const bytes = Uint8Array.from(atob(payload.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+    const root = JSON.parse(new TextDecoder('utf-8', {fatal: true}).decode(bytes));
+    const r = root.reminder;
+    if (root.schemaVersion !== 1 || !r || typeof r.title !== 'string' || !r.title.trim() || r.title.length > 80 ||
+        typeof r.message !== 'string' || r.message.length > 400 || !Number.isFinite(r.latitude) || Math.abs(r.latitude) > 90 ||
+        !Number.isFinite(r.longitude) || Math.abs(r.longitude) > 180 || !Number.isInteger(r.radius) || r.radius < 5 || r.radius > 5000 ||
+        !['PLACE','TASK','EVENT'].includes(r.kind) || !['ENTER','LEAVE'].includes(r.trigger) ||
+        !['EACH_VISIT','ONCE'].includes(r.repeat) || !['CLASSIC','CHIME','PULSE'].includes(r.sound) ||
+        typeof r.enabled !== 'boolean' || typeof r.vibrate !== 'boolean' || !r.schedule || !Array.isArray(r.schedule.days) ||
+        !r.schedule.days.length || r.schedule.days.some(d => !Number.isInteger(d) || d < 1 || d > 7)) throw Error();
+    const s = r.schedule;
+    if (('start' in s) !== ('end' in s) || ('start' in s && (![s.start,s.end].every(m => Number.isInteger(m) && m >= 0 && m <= 1439) || s.start === s.end)) ||
+        ('date' in s && (typeof s.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s.date)))) throw Error();
+    document.getElementById('title').textContent = r.title;
+    document.getElementById('intro').textContent = 'Someone shared a reminder with you.';
+    const details = document.getElementById('details');
+    const add = (label, value) => {
+      const dt = document.createElement('dt'), dd = document.createElement('dd');
+      dt.textContent = label; dd.textContent = value; details.append(dt,dd);
+    };
+    const names = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+    const minute = m => String(Math.floor(m/60)).padStart(2,'0') + ':' + String(m%60).padStart(2,'0');
+    add('Type', {PLACE:'Place',TASK:'Task',EVENT:'Event'}[r.kind]);
+    add('Location', r.latitude + ', ' + r.longitude);
+    add('Condition', (r.trigger === 'ENTER' ? 'Enter' : 'Leave') + ' the ' + r.radius + ' m area');
+    add('Repeat', r.repeat === 'ONCE' ? 'Once only' : 'Each visit');
+    add('Days', [...new Set(s.days)].sort((a,b) => a-b).map(d => names[d-1]).join(', '));
+    add('Time', 'start' in s ? minute(s.start) + '–' + minute(s.end) + ' (phone local time)' : 'Any time');
+    if (s.date) add('Date', s.date);
+    add('Alarm', {CLASSIC:'Classic alarm',CHIME:'Bright chime',PULSE:'Slow pulse'}[r.sound]);
+    add('Vibration', r.vibrate ? 'On' : 'Off');
+    add('Enabled', r.enabled ? 'Yes' : 'Paused');
+    if (r.message) add('Message', r.message);
+    document.getElementById('open').href = 'intent://import?data=' + payload + '#Intent;scheme=mailboxalarm;package=app.mailbox.alarm;S.browser_fallback_url=' + encodeURIComponent('https://github.com/NamielusXR/mailbox-alarm-downloads/releases/latest') + ';end';
+    document.getElementById('link').value = location.href;
+    document.getElementById('copy').onclick = async () => {
+      try { await navigator.clipboard.writeText(location.href); document.getElementById('copy-status').textContent = 'Link copied. Paste it into Import shared reminder in the app.'; }
+      catch { document.getElementById('link').select(); document.getElementById('copy-status').textContent = 'Select and copy the link above, then paste it into the app.'; }
+    };
+    document.getElementById('reminder').hidden = false;
+  } catch {
+    document.getElementById('title').textContent = 'This reminder link could not be read.';
+    document.getElementById('intro').textContent = 'Ask the sender for a new sharing link, or update the app and paste the complete link into Import shared reminder.';
+  }
+})();
+</script></body></html>

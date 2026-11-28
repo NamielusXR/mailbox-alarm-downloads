@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "versionCode": 6,
-  "versionName": "1.1.2",
+  "versionCode": 7,
+  "versionName": "1.2.0",
   "minSdk": 26,
-  "notes": "Zoom eight times closer on the home map and reminder editor. Use pinch gestures or the new + / - controls. Small reminder areas now center at a closer zoom, making 5 m pins easier to see and place. At the closest levels, the available OpenStreetMap imagery is enlarged; new areas load their available tiles even when opened directly at close zoom. Preserves saved pins, tasks, events, alarms and settings. Includes 5 m reminder areas, live GPS accuracy and in-app updates.",
-  "sha256": "af558bb1cc8c66365b9f2abd9fcdbf764f7c2aedf453e38f8ef77b54beebcce1",
-  "size": 2773899
+  "notes": "Share pins, tasks and events with someone elsewhere. Sharing links include the location, radius, entry/exit rule, repeat setting, weekdays, date/time, message, alarm sound and vibration. Recipients review and save independent copies; later edits need a new link. Find places worldwide by address or coordinates, including southern and western locations. Preserves existing pins and settings. Sharing requires version 1.2.0 or newer on the recipient phone.",
+  "sha256": "5e7ffcf0d5526dd59751fa4ca3c8e37e606283c2c1ed4111a2cb6a160a505cdf",
+  "size": 2790523
 }
